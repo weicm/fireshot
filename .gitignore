@@ -1,0 +1,37 @@
+# OS-generated files
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# IDE / editor metadata
+.idea/
+.vscode/
+*.iml
+
+# Rust build outputs
+/target/
+**/*.rs.bk
+
+# Native binaries and debug artifacts (Windows)
+*.exe
+*.dll
+*.lib
+*.exp
+*.pdb
+
+# Test/report artifacts
+/reports/
+/coverage/
+*.log
+
+# Temporary files
+*.tmp
+*.temp
+*.cache
+.cache/
+tmp/
+temp/
+
+# Local environment files
+.env
+.env.*
