@@ -48,6 +48,20 @@ pub trait VideoRecorder {
     fn cancel_recording(&mut self) -> Result<(), AppError>;
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GifRecordResult {
+    pub path: PathBuf,
+    pub sampled_frames: u64,
+    pub dropped_frames: u64,
+    pub metadata: RecordingArtifactMeta,
+}
+
+pub trait GifRecorder {
+    fn start_recording(&mut self) -> Result<(), AppError>;
+    fn stop_recording(&mut self, path: &Path) -> Result<GifRecordResult, AppError>;
+    fn cancel_recording(&mut self) -> Result<(), AppError>;
+}
+
 #[derive(Debug, Default)]
 pub struct NoopVideoRecorder;
 
@@ -82,15 +96,58 @@ impl VideoRecorder for NoopVideoRecorder {
     }
 }
 
+#[derive(Debug, Default)]
+pub struct NoopGifRecorder;
+
+impl GifRecorder for NoopGifRecorder {
+    fn start_recording(&mut self) -> Result<(), AppError> {
+        Ok(())
+    }
+
+    fn stop_recording(&mut self, path: &Path) -> Result<GifRecordResult, AppError> {
+        if let Some(parent) = path.parent() {
+            if !parent.as_os_str().is_empty() {
+                std::fs::create_dir_all(parent)
+                    .map_err(|error| AppError::Io { kind: error.kind() })?;
+            }
+        }
+        // Minimal 1x1 GIF to keep noop artifacts structurally valid for tooling/viewers.
+        let tiny_gif: [u8; 43] = [
+            71, 73, 70, 56, 57, 97, 1, 0, 1, 0, 128, 0, 0, 0, 0, 0, 255, 255, 255, 33, 249, 4,
+            0, 0, 0, 0, 0, 44, 0, 0, 0, 0, 1, 0, 1, 0, 0, 2, 2, 68, 1, 0, 59,
+        ];
+        std::fs::write(path, tiny_gif).map_err(|error| AppError::Io { kind: error.kind() })?;
+        Ok(GifRecordResult {
+            path: path.to_path_buf(),
+            sampled_frames: 0,
+            dropped_frames: 0,
+            metadata: RecordingArtifactMeta {
+                width: 0,
+                height: 0,
+                fps: 0,
+                frame_count: 0,
+                duration_ms: 0,
+            },
+        })
+    }
+
+    fn cancel_recording(&mut self) -> Result<(), AppError> {
+        Ok(())
+    }
+}
+
 pub struct AppRuntime {
     state_machine: AppStateMachine,
     annotations: AnnotationDocument,
     screenshot_saver: Box<dyn ScreenshotSaver>,
     video_recorder: Box<dyn VideoRecorder>,
+    gif_recorder: Box<dyn GifRecorder>,
     record_output_dir: PathBuf,
     run_id: String,
     record_counter: u64,
+    gif_counter: u64,
     last_record_result: Option<VideoRecordResult>,
+    last_gif_result: Option<GifRecordResult>,
 }
 
 impl Default for AppRuntime {
@@ -107,10 +164,13 @@ impl Default for AppRuntime {
             annotations: AnnotationDocument::default(),
             screenshot_saver: Box::new(NoopScreenshotSaver),
             video_recorder: Box::new(NoopVideoRecorder),
+            gif_recorder: Box::new(NoopGifRecorder),
             record_output_dir: PathBuf::from("captures"),
             run_id,
             record_counter: 0,
+            gif_counter: 0,
             last_record_result: None,
+            last_gif_result: None,
         }
     }
 }
@@ -126,10 +186,13 @@ impl AppRuntime {
             annotations: AnnotationDocument::default(),
             screenshot_saver,
             video_recorder: Box::new(NoopVideoRecorder),
+            gif_recorder: Box::new(NoopGifRecorder),
             record_output_dir: PathBuf::from("captures"),
-            run_id: std::env::var("FIRESHOT_REPORT_RUN_ID").unwrap_or_else(|_| "local".to_string()),
+            run_id: current_run_id(),
             record_counter: 0,
+            gif_counter: 0,
             last_record_result: None,
+            last_gif_result: None,
         }
     }
 
@@ -139,10 +202,29 @@ impl AppRuntime {
             annotations: AnnotationDocument::default(),
             screenshot_saver: Box::new(NoopScreenshotSaver),
             video_recorder,
+            gif_recorder: Box::new(NoopGifRecorder),
             record_output_dir: PathBuf::from("captures"),
-            run_id: std::env::var("FIRESHOT_REPORT_RUN_ID").unwrap_or_else(|_| "local".to_string()),
+            run_id: current_run_id(),
             record_counter: 0,
+            gif_counter: 0,
             last_record_result: None,
+            last_gif_result: None,
+        }
+    }
+
+    pub fn with_gif_recorder(gif_recorder: Box<dyn GifRecorder>) -> Self {
+        Self {
+            state_machine: AppStateMachine::default(),
+            annotations: AnnotationDocument::default(),
+            screenshot_saver: Box::new(NoopScreenshotSaver),
+            video_recorder: Box::new(NoopVideoRecorder),
+            gif_recorder,
+            record_output_dir: PathBuf::from("captures"),
+            run_id: current_run_id(),
+            record_counter: 0,
+            gif_counter: 0,
+            last_record_result: None,
+            last_gif_result: None,
         }
     }
 
@@ -151,15 +233,32 @@ impl AppRuntime {
         video_recorder: Box<dyn VideoRecorder>,
         record_output_dir: PathBuf,
     ) -> Self {
+        Self::with_ports_and_gif(
+            screenshot_saver,
+            video_recorder,
+            Box::new(NoopGifRecorder),
+            record_output_dir,
+        )
+    }
+
+    pub fn with_ports_and_gif(
+        screenshot_saver: Box<dyn ScreenshotSaver>,
+        video_recorder: Box<dyn VideoRecorder>,
+        gif_recorder: Box<dyn GifRecorder>,
+        record_output_dir: PathBuf,
+    ) -> Self {
         Self {
             state_machine: AppStateMachine::default(),
             annotations: AnnotationDocument::default(),
             screenshot_saver,
             video_recorder,
+            gif_recorder,
             record_output_dir,
-            run_id: std::env::var("FIRESHOT_REPORT_RUN_ID").unwrap_or_else(|_| "local".to_string()),
+            run_id: current_run_id(),
             record_counter: 0,
+            gif_counter: 0,
             last_record_result: None,
+            last_gif_result: None,
         }
     }
 
@@ -179,6 +278,10 @@ impl AppRuntime {
         self.last_record_result.as_ref()
     }
 
+    pub fn last_gif_result(&self) -> Option<&GifRecordResult> {
+        self.last_gif_result.as_ref()
+    }
+
     pub fn dispatch(&mut self, command: AppCommand) -> Result<Vec<AppEvent>, AppError> {
         let previous_state = self.state_machine.state();
         let next_state = match self.state_machine.apply(&command) {
@@ -191,6 +294,11 @@ impl AppRuntime {
             AppCommand::StartSelection | AppCommand::Cancel => {
                 if matches!(previous_state, AppState::RecordingVideo) {
                     if let Err(error) = self.video_recorder.cancel_recording() {
+                        events.push(AppEvent::Error(error));
+                    }
+                }
+                if matches!(previous_state, AppState::RecordingGif) {
+                    if let Err(error) = self.gif_recorder.cancel_recording() {
                         events.push(AppEvent::Error(error));
                     }
                 }
@@ -252,6 +360,19 @@ impl AppRuntime {
                     events.push(AppEvent::StateChanged(idle_state));
                 }
             }
+            AppCommand::StartGif => {
+                if let Err(error) = self.gif_recorder.start_recording() {
+                    events.push(AppEvent::Error(error));
+                    let idle_state =
+                        self.state_machine
+                            .apply(&AppCommand::Cancel)
+                            .map_err(|warning| AppError::InvalidState {
+                                from: invalid_state_from_warning(warning),
+                                command: AppCommand::Cancel.kind(),
+                            })?;
+                    events.push(AppEvent::StateChanged(idle_state));
+                }
+            }
             AppCommand::StopSession | AppCommand::Done => {
                 if matches!(previous_state, AppState::RecordingVideo) {
                     let path = self.next_record_output_path();
@@ -267,9 +388,22 @@ impl AppRuntime {
                         }
                         Err(error) => events.push(AppEvent::Error(error)),
                     }
+                } else if matches!(previous_state, AppState::RecordingGif) {
+                    let path = self.next_gif_output_path();
+                    match self.gif_recorder.stop_recording(path.as_path()) {
+                        Ok(result) => {
+                            if result.dropped_frames > 0 {
+                                events.push(AppEvent::Warning(AppWarning::QueueBackpressure {
+                                    dropped: result.dropped_frames,
+                                }));
+                            }
+                            events.push(AppEvent::Saved(result.path.clone()));
+                            self.last_gif_result = Some(result);
+                        }
+                        Err(error) => events.push(AppEvent::Error(error)),
+                    }
                 }
             }
-            AppCommand::StartGif => {}
         }
 
         Ok(events)
@@ -282,6 +416,12 @@ impl AppRuntime {
             self.run_id, self.record_counter
         ))
     }
+
+    fn next_gif_output_path(&mut self) -> PathBuf {
+        self.gif_counter += 1;
+        self.record_output_dir
+            .join(format!("record-{}-{:04}.gif", self.run_id, self.gif_counter))
+    }
 }
 
 fn invalid_state_from_warning(warning: AppWarning) -> AppState {
@@ -289,4 +429,8 @@ fn invalid_state_from_warning(warning: AppWarning) -> AppState {
         AppWarning::InvalidState { from, .. } => from,
         _ => AppState::Error,
     }
+}
+
+fn current_run_id() -> String {
+    std::env::var("FIRESHOT_REPORT_RUN_ID").unwrap_or_else(|_| "local".to_string())
 }

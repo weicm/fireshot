@@ -78,6 +78,33 @@ $summaryLogPath = Join-Path $logsDir "summary.log"
 
 $report | ConvertTo-Json -Depth 16 | Set-Content -LiteralPath $reportJsonPath -Encoding UTF8
 
+function Get-ArtifactMetadata {
+    param(
+        [string]$ArtifactPath,
+        [string]$Kind
+    )
+
+    if (-not ($Kind -in @("mp4", "gif"))) {
+        return ""
+    }
+    if (-not (Test-Path -LiteralPath $ArtifactPath)) {
+        return ""
+    }
+
+    try {
+        $bytes = [System.IO.File]::ReadAllBytes($ArtifactPath)
+        $content = [System.Text.Encoding]::ASCII.GetString($bytes)
+        $match = [regex]::Match($content, "FSHOT\s+([^\r\n]+)")
+        if ($match.Success) {
+            return $match.Groups[1].Value.Trim()
+        }
+    } catch {
+        return ""
+    }
+
+    return ""
+}
+
 $caseLines = @()
 if ($report.cases.Count -eq 0) {
     $caseLines += "_No cases executed._"
@@ -101,15 +128,18 @@ $artifactLines = @()
 if ($report.artifacts.Count -eq 0) {
     $artifactLines += "_No artifacts captured._"
 } else {
-    $artifactLines += "| kind | path | size_bytes |"
-    $artifactLines += "|---|---|---:|"
+    $artifactLines += "| kind | path | size_bytes | metadata |"
+    $artifactLines += "|---|---|---:|---|"
     foreach ($artifact in $report.artifacts) {
         $artifactPath = [string]$artifact.path
         $artifactPath = $artifactPath -replace '\|', '\|'
-        $artifactLines += "| {0} | {1} | {2} |" -f `
+        $artifactMetadata = Get-ArtifactMetadata -ArtifactPath $artifactPath -Kind ([string]$artifact.kind)
+        $artifactMetadata = $artifactMetadata -replace '\|', '\|'
+        $artifactLines += "| {0} | {1} | {2} | {3} |" -f `
             $artifact.kind, `
             $artifactPath, `
-            $artifact.size_bytes
+            $artifact.size_bytes, `
+            $artifactMetadata
     }
 }
 

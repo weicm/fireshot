@@ -1,7 +1,7 @@
 param(
     [ValidateSet("fast", "full")]
     [string]$Mode = "fast",
-    [ValidateSet("stage2", "stage3")]
+    [ValidateSet("stage2", "stage3", "stage4")]
     [string]$Stage = "stage3",
     [string]$RunId = "",
     [string]$Case = ""
@@ -55,7 +55,7 @@ function Invoke-Case {
 
 function Get-CaseDefinitions {
     param(
-        [ValidateSet("stage2", "stage3")]
+        [ValidateSet("stage2", "stage3", "stage4")]
         [string]$StageName
     )
 
@@ -114,46 +114,81 @@ function Get-CaseDefinitions {
         )
     }
 
+    if ($StageName -eq "stage3") {
+        return @(
+            @{
+                id = "L1-AP-002"
+                name = "Recording session state machine"
+                command = { cargo test --test stage3 l1_ap_002_recording_session_state_machine -- --exact }
+            },
+            @{
+                id = "L2-PF-002"
+                name = "GDI capture stability"
+                command = { cargo test --test stage3 l2_pf_002_gdi_capture_stable_frames -- --exact }
+            },
+            @{
+                id = "L2-PF-003"
+                name = "DXGI failure fallback to GDI"
+                command = { cargo test --test stage3 l2_pf_003_dxgi_failure_fallback_to_gdi -- --exact }
+            },
+            @{
+                id = "L2-IF-002"
+                name = "MP4 encoding playable"
+                command = { cargo test --test stage3 l2_if_002_mp4_encoding_playable -- --exact }
+            },
+            @{
+                id = "L2-PF-006"
+                name = "MF initialization failure path"
+                command = { cargo test --test stage3 l2_pf_006_mf_initialize_failure_path -- --exact }
+            },
+            @{
+                id = "L3-E2E-002"
+                name = "Record end-to-end"
+                command = { cargo test --test stage3 l3_e2e_002_record_end_to_end -- --exact }
+            },
+            @{
+                id = "L3-E2E-004"
+                name = "Multi-display recording validation"
+                command = { cargo test --test stage3 l3_e2e_004_multi_display_recording_validation -- --exact }
+            },
+            @{
+                id = "L2-UI-008"
+                name = "Extension entry isolation"
+                command = { cargo test --test stage3 l2_ui_008_extension_entry_isolation -- --exact }
+            }
+        )
+    }
+
     return @(
         @{
-            id = "L1-AP-002"
-            name = "Recording session state machine"
-            command = { cargo test --test stage3 l1_ap_002_recording_session_state_machine -- --exact }
+            id = "L1-AP-003"
+            name = "GIF session state machine"
+            command = { cargo test --test stage4 l1_ap_003_gif_session_state_machine -- --exact }
         },
         @{
-            id = "L2-PF-002"
-            name = "GDI capture stability"
-            command = { cargo test --test stage3 l2_pf_002_gdi_capture_stable_frames -- --exact }
+            id = "L2-IF-003"
+            name = "GIF structure and LZW validity"
+            command = { cargo test --test stage4 l2_if_003_gif_structure_and_lzw_valid -- --exact }
         },
         @{
-            id = "L2-PF-003"
-            name = "DXGI failure fallback to GDI"
-            command = { cargo test --test stage3 l2_pf_003_dxgi_failure_fallback_to_gdi -- --exact }
+            id = "L2-IF-004"
+            name = "GIF sampling and backpressure"
+            command = { cargo test --test stage4 l2_if_004_gif_sampling_and_backpressure -- --exact }
         },
         @{
-            id = "L2-IF-002"
-            name = "MP4 encoding playable"
-            command = { cargo test --test stage3 l2_if_002_mp4_encoding_playable -- --exact }
-        },
-        @{
-            id = "L2-PF-006"
-            name = "MF initialization failure path"
-            command = { cargo test --test stage3 l2_pf_006_mf_initialize_failure_path -- --exact }
-        },
-        @{
-            id = "L3-E2E-002"
-            name = "Record end-to-end"
-            command = { cargo test --test stage3 l3_e2e_002_record_end_to_end -- --exact }
-        },
-        @{
-            id = "L3-E2E-004"
-            name = "Multi-display recording validation"
-            command = { cargo test --test stage3 l3_e2e_004_multi_display_recording_validation -- --exact }
+            id = "L2-UI-004"
+            name = "GIF UI control flow"
+            command = { cargo test --test stage4 l2_ui_004_gif_ui_control_flow -- --exact }
         },
         @{
             id = "L2-UI-008"
             name = "Extension entry isolation"
-            command = { cargo test --test stage3 l2_ui_008_extension_entry_isolation -- --exact }
+            command = { cargo test --test stage4 l2_ui_008_extension_entry_isolation -- --exact }
+        },
+        @{
+            id = "L3-E2E-003"
+            name = "GIF end-to-end"
+            command = { cargo test --test stage4 l3_e2e_003_gif_end_to_end -- --exact }
         }
     )
 }
@@ -188,7 +223,7 @@ function Collect-Artifacts {
 
 function New-ArtifactValidationCase {
     param(
-        [ValidateSet("stage2", "stage3")]
+        [ValidateSet("stage2", "stage3", "stage4")]
         [string]$StageName,
         [System.Collections.IEnumerable]$Artifacts
     )
@@ -214,6 +249,14 @@ function New-ArtifactValidationCase {
         } else {
             $message = "mp4_artifacts=$mp4Count"
         }
+    } elseif ($StageName -eq "stage4") {
+        $gifCount = (@($artifactArray | Where-Object { $_.kind -eq "gif" })).Count
+        if ($gifCount -eq 0) {
+            $status = "failed"
+            $message = "missing gif artifacts for stage4 gate"
+        } else {
+            $message = "gif_artifacts=$gifCount"
+        }
     }
 
     $duration = [int](((Get-Date) - $started).TotalMilliseconds)
@@ -228,7 +271,7 @@ function New-ArtifactValidationCase {
 
 function New-Result {
     param(
-        [ValidateSet("stage2", "stage3")]
+        [ValidateSet("stage2", "stage3", "stage4")]
         [string]$StageName,
         [System.Collections.IEnumerable]$Cases,
         [System.Collections.IEnumerable]$Artifacts,
@@ -244,10 +287,10 @@ function New-Result {
     $total = $caseArray.Count
     $gateResult = if ($failed -eq 0) { "PASS" } else { "FAIL" }
 
-    $suiteName = if ($StageName -eq "stage2") {
-        "Stage2 selection-annotation"
-    } else {
-        "Stage3 recording-mp4"
+    $suiteName = switch ($StageName) {
+        "stage2" { "Stage2 selection-annotation" }
+        "stage3" { "Stage3 recording-mp4" }
+        default { "Stage4 recording-gif" }
     }
 
     return [ordered]@{

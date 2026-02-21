@@ -1,5 +1,5 @@
 param(
-    [ValidateSet("stage2", "stage3")]
+    [ValidateSet("stage2", "stage3", "stage4")]
     [string]$Stage = "stage3",
     [string]$RunId = ""
 )
