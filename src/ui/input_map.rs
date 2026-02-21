@@ -5,6 +5,7 @@ use crate::ui::CommandSink;
 pub const MAIN_ENTRIES: [&str; 3] = ["Selection", "Record", "Record GIF"];
 pub const TOOLBAR_TOOLS: [&str; 6] = ["Rectangle", "Circle", "Brush", "Arrow", "Mosaic", "Text"];
 pub const TOOLBAR_ACTIONS: [&str; 4] = ["Download", "Undo", "Cancel", "Done"];
+pub const EXTENSION_ENTRIES: [&str; 2] = ["Advanced Record", "Advanced GIF"];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ToolbarTool {

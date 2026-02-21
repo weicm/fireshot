@@ -1,11 +1,18 @@
+mod dxgi_capture;
+mod dxgi_fallback;
 mod fake;
+mod gdi_capture;
 mod interfaces;
 
+pub use dxgi_capture::DxgiCaptureBackend;
+pub use dxgi_fallback::DxgiWithGdiFallback;
 pub use fake::{
-    FakeCaptureBackend, FakeFileFinalizer, FakeHotkeyBackend, FakeWicBackend, FakeWindowsPlatform,
+    FakeCaptureBackend, FakeFileFinalizer, FakeHotkeyBackend, FakeMfBackend, FakeWicBackend,
+    FakeWindowsPlatform,
 };
+pub use gdi_capture::GdiCaptureBackend;
 pub use interfaces::{
-    CaptureBackend, CaptureRegion, FileFinalizer, HotkeyBackend, NoopCaptureBackend,
-    NoopFileFinalizer, NoopHotkeyBackend, NoopWicBackend, NoopWindowsPlatform, PlatformError,
-    WicBackend, WindowsPlatform,
+    CaptureBackend, CaptureRegion, CapturedFrame, FileFinalizer, HotkeyBackend, MfBackend,
+    NoopCaptureBackend, NoopFileFinalizer, NoopHotkeyBackend, NoopMfBackend, NoopWicBackend,
+    NoopWindowsPlatform, PlatformError, WicBackend, WindowsPlatform,
 };

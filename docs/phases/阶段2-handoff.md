@@ -2,8 +2,8 @@
 
 ## 1. 阶段信息
 - 阶段：阶段2-截图与标注闭环
-- run_id：`stage2-verify-fast-20260221`（fast），`stage2-verify-full-20260221`（full）
-- commit：`84067a3`（阶段2实现基线，当前为未提交工作区）
+- run_id：`stage2-verify-fast-20260221-r2`（fast），`stage2-verify-full-20260221-r2`（full）
+- commit：`6ed004d`（阶段2门禁补证后基线，当前为未提交工作区）
 - 日期：`2026-02-21`
 
 ## 2. 已完成项
@@ -46,7 +46,7 @@
 - [x] 已同步 `阶段3-task-units`
 - [x] 已同步门禁要求
 - [x] 已附测试报告路径
-  - `reports/stage2-verify-fast-20260221/report.md`
-  - `reports/stage2-verify-fast-20260221/report.json`
-  - `reports/stage2-verify-full-20260221/report.md`
-  - `reports/stage2-verify-full-20260221/report.json`
+  - `reports/stage2-verify-fast-20260221-r2/report.md`
+  - `reports/stage2-verify-fast-20260221-r2/report.json`
+  - `reports/stage2-verify-full-20260221-r2/report.md`
+  - `reports/stage2-verify-full-20260221-r2/report.json`

@@ -97,6 +97,22 @@ if ($report.cases.Count -eq 0) {
     }
 }
 
+$artifactLines = @()
+if ($report.artifacts.Count -eq 0) {
+    $artifactLines += "_No artifacts captured._"
+} else {
+    $artifactLines += "| kind | path | size_bytes |"
+    $artifactLines += "|---|---|---:|"
+    foreach ($artifact in $report.artifacts) {
+        $artifactPath = [string]$artifact.path
+        $artifactPath = $artifactPath -replace '\|', '\|'
+        $artifactLines += "| {0} | {1} | {2} |" -f `
+            $artifact.kind, `
+            $artifactPath, `
+            $artifact.size_bytes
+    }
+}
+
 $reportMd = @(
     "# Fireshot Test Report",
     "",
@@ -119,6 +135,10 @@ $reportMd = @(
     "## Cases",
     ""
 ) + $caseLines + @(
+    "",
+    "## Artifacts",
+    ""
+) + $artifactLines + @(
     "",
     "## Paths",
     "",

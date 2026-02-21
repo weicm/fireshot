@@ -269,7 +269,7 @@ fn l2_pf_005_wic_initialize_failure_surfaces_platform_error() {
 
 #[test]
 fn l3_e2e_001_selection_annotation_png_end_to_end() {
-    let output = temp_output_path("l3-e2e-001");
+    let (output, should_cleanup) = e2e_png_output_path("l3-e2e-001");
     let pipeline =
         SelectionCapturePipeline::new(WicPngEncoder::new(NoopWicBackend::default()), 320, 180);
     let mut runtime = AppRuntime::with_screenshot_saver(Box::new(pipeline));
@@ -312,7 +312,9 @@ fn l3_e2e_001_selection_annotation_png_end_to_end() {
     assert_eq!(width, 320);
     assert_eq!(height, 180);
 
-    cleanup_file(output.as_path());
+    if should_cleanup {
+        cleanup_file(output.as_path());
+    }
 }
 
 fn temp_output_path(case_id: &str) -> PathBuf {
@@ -323,6 +325,25 @@ fn temp_output_path(case_id: &str) -> PathBuf {
     std::env::temp_dir()
         .join("fireshot-stage2-tests")
         .join(format!("{case_id}-{timestamp}.png"))
+}
+
+fn e2e_png_output_path(case_id: &str) -> (PathBuf, bool) {
+    let timestamp = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .expect("clock should be after epoch")
+        .as_nanos();
+
+    if let Ok(artifacts_dir) = std::env::var("FIRESHOT_ARTIFACTS_DIR") {
+        let path = PathBuf::from(artifacts_dir)
+            .join("png")
+            .join(format!("{case_id}-{timestamp}.png"));
+        if let Some(parent) = path.parent() {
+            let _ = std::fs::create_dir_all(parent);
+        }
+        return (path, false);
+    }
+
+    (temp_output_path(case_id), true)
 }
 
 fn read_png_dimensions(bytes: &[u8]) -> (u32, u32) {

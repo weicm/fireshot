@@ -1,6 +1,8 @@
 param(
     [ValidateSet("fast", "full")]
     [string]$Mode = "fast",
+    [ValidateSet("stage2", "stage3")]
+    [string]$Stage = "stage3",
     [string]$RunId = "",
     [string]$Case = ""
 )
@@ -51,19 +53,202 @@ function Invoke-Case {
     }
 }
 
+function Get-CaseDefinitions {
+    param(
+        [ValidateSet("stage2", "stage3")]
+        [string]$StageName
+    )
+
+    if ($StageName -eq "stage2") {
+        return @(
+            @{
+                id = "L1-DM-001"
+                name = "Annotation model + undo/redo baseline"
+                command = { cargo test --test stage2 l1_dm_001_annotation_model_and_undo_redo_baseline -- --exact }
+            },
+            @{
+                id = "L2-UI-002"
+                name = "Selection overlay and toolbar event flow"
+                command = { cargo test --test stage2 l2_ui_002_selection_overlay_and_toolbar_event_flow -- --exact }
+            },
+            @{
+                id = "L2-UI-003"
+                name = "DPI hit test consistency (100/150)"
+                command = { cargo test --test stage2 l2_ui_003_dpi_hit_test_consistent_between_100_and_150 -- --exact }
+            },
+            @{
+                id = "L2-UI-005"
+                name = "Main entry UI baseline consistency"
+                command = { cargo test --test stage2 l2_ui_005_main_entries_match_v1_baseline -- --exact }
+            },
+            @{
+                id = "L2-UI-006"
+                name = "Toolbar control baseline consistency"
+                command = { cargo test --test stage2 l2_ui_006_toolbar_controls_match_v1_baseline -- --exact }
+            },
+            @{
+                id = "L2-UI-007"
+                name = "UI label text consistency"
+                command = { cargo test --test stage2 l2_ui_007_control_labels_match_baseline_text -- --exact }
+            },
+            @{
+                id = "L1-AP-001"
+                name = "Selection -> Annotating state transition"
+                command = { cargo test --test stage2 l1_ap_001_selection_to_annotating_state_transition_stable -- --exact }
+            },
+            @{
+                id = "L2-IF-001"
+                name = "PNG encoding and dimension validation"
+                command = { cargo test --test stage2 l2_if_001_png_encoding_writes_readable_png_with_expected_dimensions -- --exact }
+            },
+            @{
+                id = "L2-PF-005"
+                name = "WIC initialization failure path"
+                command = { cargo test --test stage2 l2_pf_005_wic_initialize_failure_surfaces_platform_error -- --exact }
+            },
+            @{
+                id = "L3-E2E-001"
+                name = "Selection end-to-end (Selection -> Annotation -> PNG)"
+                command = { cargo test --test stage2 l3_e2e_001_selection_annotation_png_end_to_end -- --exact }
+            }
+        )
+    }
+
+    return @(
+        @{
+            id = "L1-AP-002"
+            name = "Recording session state machine"
+            command = { cargo test --test stage3 l1_ap_002_recording_session_state_machine -- --exact }
+        },
+        @{
+            id = "L2-PF-002"
+            name = "GDI capture stability"
+            command = { cargo test --test stage3 l2_pf_002_gdi_capture_stable_frames -- --exact }
+        },
+        @{
+            id = "L2-PF-003"
+            name = "DXGI failure fallback to GDI"
+            command = { cargo test --test stage3 l2_pf_003_dxgi_failure_fallback_to_gdi -- --exact }
+        },
+        @{
+            id = "L2-IF-002"
+            name = "MP4 encoding playable"
+            command = { cargo test --test stage3 l2_if_002_mp4_encoding_playable -- --exact }
+        },
+        @{
+            id = "L2-PF-006"
+            name = "MF initialization failure path"
+            command = { cargo test --test stage3 l2_pf_006_mf_initialize_failure_path -- --exact }
+        },
+        @{
+            id = "L3-E2E-002"
+            name = "Record end-to-end"
+            command = { cargo test --test stage3 l3_e2e_002_record_end_to_end -- --exact }
+        },
+        @{
+            id = "L3-E2E-004"
+            name = "Multi-display recording validation"
+            command = { cargo test --test stage3 l3_e2e_004_multi_display_recording_validation -- --exact }
+        },
+        @{
+            id = "L2-UI-008"
+            name = "Extension entry isolation"
+            command = { cargo test --test stage3 l2_ui_008_extension_entry_isolation -- --exact }
+        }
+    )
+}
+
+function Collect-Artifacts {
+    param(
+        [string]$ArtifactsDir
+    )
+
+    $artifacts = @()
+    if (-not (Test-Path -LiteralPath $ArtifactsDir)) {
+        return $artifacts
+    }
+
+    $files = @(Get-ChildItem -Path $ArtifactsDir -File -Recurse -ErrorAction SilentlyContinue)
+    foreach ($file in $files) {
+        $kind = switch ($file.Extension.ToLowerInvariant()) {
+            ".png" { "png" }
+            ".mp4" { "mp4" }
+            ".gif" { "gif" }
+            default { "file" }
+        }
+        $artifacts += [ordered]@{
+            kind = $kind
+            path = $file.FullName
+            size_bytes = [int64]$file.Length
+        }
+    }
+
+    return $artifacts
+}
+
+function New-ArtifactValidationCase {
+    param(
+        [ValidateSet("stage2", "stage3")]
+        [string]$StageName,
+        [System.Collections.IEnumerable]$Artifacts
+    )
+
+    $started = Get-Date
+    $artifactArray = @($Artifacts)
+    $status = "passed"
+    $message = "ok"
+
+    if ($StageName -eq "stage2") {
+        $pngCount = (@($artifactArray | Where-Object { $_.kind -eq "png" })).Count
+        if ($pngCount -eq 0) {
+            $status = "failed"
+            $message = "missing png artifacts for stage2 gate"
+        } else {
+            $message = "png_artifacts=$pngCount"
+        }
+    } elseif ($StageName -eq "stage3") {
+        $mp4Count = (@($artifactArray | Where-Object { $_.kind -eq "mp4" })).Count
+        if ($mp4Count -eq 0) {
+            $status = "failed"
+            $message = "missing mp4 artifacts for stage3 gate"
+        } else {
+            $message = "mp4_artifacts=$mp4Count"
+        }
+    }
+
+    $duration = [int](((Get-Date) - $started).TotalMilliseconds)
+    return [ordered]@{
+        id = "L3-RP-ART"
+        name = "Stage artifact presence validation"
+        status = $status
+        duration_ms = $duration
+        message = $message
+    }
+}
+
 function New-Result {
     param(
+        [ValidateSet("stage2", "stage3")]
+        [string]$StageName,
         [System.Collections.IEnumerable]$Cases,
+        [System.Collections.IEnumerable]$Artifacts,
         [datetime]$StartedAt,
         [datetime]$EndedAt
     )
 
     $caseArray = @($Cases)
+    $artifactArray = @($Artifacts)
     $passed = (@($caseArray | Where-Object { $_.status -eq "passed" })).Count
     $failed = (@($caseArray | Where-Object { $_.status -eq "failed" })).Count
     $skipped = (@($caseArray | Where-Object { $_.status -eq "skipped" })).Count
     $total = $caseArray.Count
     $gateResult = if ($failed -eq 0) { "PASS" } else { "FAIL" }
+
+    $suiteName = if ($StageName -eq "stage2") {
+        "Stage2 selection-annotation"
+    } else {
+        "Stage3 recording-mp4"
+    }
 
     return [ordered]@{
         summary = [ordered]@{
@@ -75,8 +260,8 @@ function New-Result {
         }
         suites = @(
             [ordered]@{
-                id = "STAGE2"
-                name = "Stage2 selection-annotation"
+                id = $StageName.ToUpperInvariant()
+                name = $suiteName
                 total = $total
                 passed = $passed
                 failed = $failed
@@ -84,112 +269,95 @@ function New-Result {
             }
         )
         cases = $caseArray
-        artifacts = @()
+        artifacts = $artifactArray
         gate_result = $gateResult
     }
 }
 
+if (-not $RunId) {
+    $RunId = "{0}-{1}-{2}" -f $Stage, (Get-Date -Format "yyyyMMdd-HHmmss"), $Mode
+}
+
+$repoRoot = Resolve-Path (Join-Path $PSScriptRoot "..\..")
+$reportsRoot = Join-Path $repoRoot "reports"
+$runDir = Join-Path $reportsRoot $RunId
+$artifactsDir = Join-Path $runDir "artifacts"
+New-Item -ItemType Directory -Path $artifactsDir -Force | Out-Null
+
+$originalRunId = $env:FIRESHOT_REPORT_RUN_ID
+$originalArtifactsDir = $env:FIRESHOT_ARTIFACTS_DIR
+$env:FIRESHOT_REPORT_RUN_ID = $RunId
+$env:FIRESHOT_ARTIFACTS_DIR = $artifactsDir
+
 $suiteStarted = Get-Date
 $cases = @()
 
-$caseDefinitions = @(
-    @{
-        id = "L1-DM-001"
-        name = "Annotation model + undo/redo baseline"
-        command = { cargo test --test stage2 l1_dm_001_annotation_model_and_undo_redo_baseline -- --exact }
-    },
-    @{
-        id = "L2-UI-002"
-        name = "Selection overlay and toolbar event flow"
-        command = { cargo test --test stage2 l2_ui_002_selection_overlay_and_toolbar_event_flow -- --exact }
-    },
-    @{
-        id = "L2-UI-003"
-        name = "DPI hit test consistency (100/150)"
-        command = { cargo test --test stage2 l2_ui_003_dpi_hit_test_consistent_between_100_and_150 -- --exact }
-    },
-    @{
-        id = "L2-UI-005"
-        name = "Main entry UI baseline consistency"
-        command = { cargo test --test stage2 l2_ui_005_main_entries_match_v1_baseline -- --exact }
-    },
-    @{
-        id = "L2-UI-006"
-        name = "Toolbar control baseline consistency"
-        command = { cargo test --test stage2 l2_ui_006_toolbar_controls_match_v1_baseline -- --exact }
-    },
-    @{
-        id = "L2-UI-007"
-        name = "UI label text consistency"
-        command = { cargo test --test stage2 l2_ui_007_control_labels_match_baseline_text -- --exact }
-    },
-    @{
-        id = "L1-AP-001"
-        name = "Selection -> Annotating state transition"
-        command = { cargo test --test stage2 l1_ap_001_selection_to_annotating_state_transition_stable -- --exact }
-    },
-    @{
-        id = "L2-IF-001"
-        name = "PNG encoding and dimension validation"
-        command = { cargo test --test stage2 l2_if_001_png_encoding_writes_readable_png_with_expected_dimensions -- --exact }
-    },
-    @{
-        id = "L2-PF-005"
-        name = "WIC initialization failure path"
-        command = { cargo test --test stage2 l2_pf_005_wic_initialize_failure_surfaces_platform_error -- --exact }
-    },
-    @{
-        id = "L3-E2E-001"
-        name = "Selection end-to-end (Selection -> Annotation -> PNG)"
-        command = { cargo test --test stage2 l3_e2e_001_selection_annotation_png_end_to_end -- --exact }
+try {
+    $caseDefinitions = Get-CaseDefinitions -StageName $Stage
+    if ($Case) {
+        $caseDefinitions = @($caseDefinitions | Where-Object { $_.id -eq $Case -or $_.name -eq $Case })
+        if ($caseDefinitions.Count -eq 0) {
+            $ids = (@((Get-CaseDefinitions -StageName $Stage) | ForEach-Object { $_.id })) -join ", "
+            throw "Unknown case selector '$Case'. Supported ids for ${Stage}: $ids."
+        }
     }
-)
 
-if ($Case) {
-    $caseDefinitions = @($caseDefinitions | Where-Object { $_.id -eq $Case -or $_.name -eq $Case })
-    if ($caseDefinitions.Count -eq 0) {
-        throw "Unknown case selector '$Case'. Supported ids: L1-DM-001, L2-UI-002, L2-UI-003, L2-UI-005, L2-UI-006, L2-UI-007, L1-AP-001, L2-IF-001, L2-PF-005, L3-E2E-001."
+    foreach ($definition in $caseDefinitions) {
+        $cases += Invoke-Case -CaseId $definition.id -Name $definition.name -Command $definition.command
     }
-}
 
-foreach ($definition in $caseDefinitions) {
-    $cases += Invoke-Case -CaseId $definition.id -Name $definition.name -Command $definition.command
-}
+    $suiteEnded = Get-Date
+    $artifacts = Collect-Artifacts -ArtifactsDir $artifactsDir
+    $intermediateResult = New-Result -StageName $Stage -Cases $cases -Artifacts $artifacts -StartedAt $suiteStarted -EndedAt $suiteEnded
+    $resultFile = New-TemporaryFile
+    $intermediateResult | ConvertTo-Json -Depth 16 | Set-Content -LiteralPath $resultFile -Encoding UTF8
 
-$suiteEnded = Get-Date
-$intermediateResult = New-Result -Cases $cases -StartedAt $suiteStarted -EndedAt $suiteEnded
-$resultFile = New-TemporaryFile
-$intermediateResult | ConvertTo-Json -Depth 16 | Set-Content -LiteralPath $resultFile -Encoding UTF8
+    $generatedRunDir = & (Join-Path $PSScriptRoot "generate_report.ps1") `
+        -Mode $Mode `
+        -RunId $RunId `
+        -StartedAt $suiteStarted.ToUniversalTime().ToString("o") `
+        -EndedAt $suiteEnded.ToUniversalTime().ToString("o") `
+        -ResultJsonPath $resultFile
 
-$generatedRunDir = & (Join-Path $PSScriptRoot "generate_report.ps1") `
-    -Mode $Mode `
-    -RunId $RunId `
-    -StartedAt $suiteStarted.ToUniversalTime().ToString("o") `
-    -EndedAt $suiteEnded.ToUniversalTime().ToString("o") `
-    -ResultJsonPath $resultFile
+    $schemaCase = Invoke-Case -CaseId "L3-RP-001" -Name "Report generation + schema/run_id validation" -Command {
+        & (Join-Path $PSScriptRoot "validate_report_schema.ps1") -RunDir $generatedRunDir | Out-Host
+    }
+    $cases += $schemaCase
 
-$schemaCase = Invoke-Case -CaseId "L3-RP-001" -Name "Fast report generation + schema/run_id validation" -Command {
+    $artifacts = Collect-Artifacts -ArtifactsDir $artifactsDir
+    $cases += New-ArtifactValidationCase -StageName $Stage -Artifacts $artifacts
+
+    $finalEnded = Get-Date
+    $finalResult = New-Result -StageName $Stage -Cases $cases -Artifacts $artifacts -StartedAt $suiteStarted -EndedAt $finalEnded
+    $finalResult | ConvertTo-Json -Depth 16 | Set-Content -LiteralPath $resultFile -Encoding UTF8
+
+    $generatedRunDir = & (Join-Path $PSScriptRoot "generate_report.ps1") `
+        -Mode $Mode `
+        -RunId $RunId `
+        -StartedAt $suiteStarted.ToUniversalTime().ToString("o") `
+        -EndedAt $finalEnded.ToUniversalTime().ToString("o") `
+        -ResultJsonPath $resultFile
+
     & (Join-Path $PSScriptRoot "validate_report_schema.ps1") -RunDir $generatedRunDir | Out-Host
+    Remove-Item -LiteralPath $resultFile -Force
+
+    $failedCount = (@($cases | Where-Object { $_.status -eq "failed" })).Count
+    Write-Output "run_dir=$generatedRunDir"
+
+    if ($failedCount -gt 0) {
+        exit 1
+    }
 }
-$cases += $schemaCase
+finally {
+    if ($null -eq $originalRunId) {
+        Remove-Item Env:FIRESHOT_REPORT_RUN_ID -ErrorAction SilentlyContinue
+    } else {
+        $env:FIRESHOT_REPORT_RUN_ID = $originalRunId
+    }
 
-$finalEnded = Get-Date
-$finalResult = New-Result -Cases $cases -StartedAt $suiteStarted -EndedAt $finalEnded
-$finalResult | ConvertTo-Json -Depth 16 | Set-Content -LiteralPath $resultFile -Encoding UTF8
-
-$generatedRunDir = & (Join-Path $PSScriptRoot "generate_report.ps1") `
-    -Mode $Mode `
-    -RunId $RunId `
-    -StartedAt $suiteStarted.ToUniversalTime().ToString("o") `
-    -EndedAt $finalEnded.ToUniversalTime().ToString("o") `
-    -ResultJsonPath $resultFile
-
-& (Join-Path $PSScriptRoot "validate_report_schema.ps1") -RunDir $generatedRunDir | Out-Host
-Remove-Item -LiteralPath $resultFile -Force
-
-$failedCount = (@($cases | Where-Object { $_.status -eq "failed" })).Count
-Write-Output "run_dir=$generatedRunDir"
-
-if ($failedCount -gt 0) {
-    exit 1
+    if ($null -eq $originalArtifactsDir) {
+        Remove-Item Env:FIRESHOT_ARTIFACTS_DIR -ErrorAction SilentlyContinue
+    } else {
+        $env:FIRESHOT_ARTIFACTS_DIR = $originalArtifactsDir
+    }
 }
