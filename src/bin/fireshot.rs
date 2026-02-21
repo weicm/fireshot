@@ -1,6 +1,8 @@
 fn main() {
+    let runtime = fireshot::app::runtime::AppRuntime::new();
     println!(
-        "Fireshot stage0 baseline (contract={})",
-        fireshot::app::contract::CONTRACT_VERSION
+        "Fireshot stage1 foundation (contract={}, state={:?})",
+        fireshot::app::contract::CONTRACT_VERSION,
+        runtime.state()
     );
 }

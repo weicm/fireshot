@@ -8,3 +8,6 @@ if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 cargo test --test unit
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+cargo test --test stage1
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

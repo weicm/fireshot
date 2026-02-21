@@ -75,8 +75,8 @@ function New-Result {
         }
         suites = @(
             [ordered]@{
-                id = "L1"
-                name = "Stage0 baseline"
+                id = "STAGE1"
+                name = "Stage1 foundation"
                 total = $total
                 passed = $passed
                 failed = $failed
@@ -94,31 +94,36 @@ $cases = @()
 
 $caseDefinitions = @(
     @{
-        id = "L1-PF-000"
-        name = "Platform interface compile check (cargo check)"
+        id = "L1-BS-001"
+        name = "Layered skeleton compile check (cargo check)"
         command = { cargo check }
     },
     @{
-        id = "L1-CT-001"
-        name = "Contract surface freeze test"
-        command = { cargo test --test unit contract_tests::l1_ct_001_contract_surface_is_frozen -- --exact }
+        id = "L2-UI-001"
+        name = "UI input mapping baseline"
+        command = { cargo test --test stage1 ui_input_tests::l2_ui_001_ui_input_mapping_covers_main_entries_and_invalid_hotkey -- --exact }
     },
     @{
-        id = "L1-CT-002"
-        name = "Error model consistency test"
-        command = { cargo test --test unit contract_tests::l1_ct_002_error_model_consistency -- --exact }
+        id = "L2-PF-001"
+        name = "Platform adapter smoke test"
+        command = { cargo test --test stage1 platform_windows_tests::l2_pf_001_platform_adapter_smoke_with_fake_backends -- --exact }
     },
     @{
-        id = "L1-CF-001"
-        name = "Config INI parse baseline test"
-        command = { cargo test --test unit config_ini_tests::l1_cf_001_config_ini_parses_and_falls_back -- --exact }
+        id = "L2-PF-004"
+        name = "Hotkey conflict diagnostics test"
+        command = { cargo test --test stage1 platform_windows_tests::l2_pf_004_hotkey_conflict_returns_diagnostic_error -- --exact }
+    },
+    @{
+        id = "L1-TS-002"
+        name = "Stage1 test harness self-check"
+        command = { cargo test --test stage1 l1_ts_002_stage1_test_harness_bootstraps_l1_l2_baseline -- --exact }
     }
 )
 
 if ($Case) {
     $caseDefinitions = @($caseDefinitions | Where-Object { $_.id -eq $Case -or $_.name -eq $Case })
     if ($caseDefinitions.Count -eq 0) {
-        throw "Unknown case selector '$Case'. Supported ids: L1-PF-000, L1-CT-001, L1-CT-002, L1-CF-001."
+        throw "Unknown case selector '$Case'. Supported ids: L1-BS-001, L2-UI-001, L2-PF-001, L2-PF-004, L1-TS-002."
     }
 }
 
@@ -138,7 +143,7 @@ $generatedRunDir = & (Join-Path $PSScriptRoot "generate_report.ps1") `
     -EndedAt $suiteEnded.ToUniversalTime().ToString("o") `
     -ResultJsonPath $resultFile
 
-$schemaCase = Invoke-Case -CaseId "L1-TS-001" -Name "Report schema + run_id consistency validation" -Command {
+$schemaCase = Invoke-Case -CaseId "L3-RP-001" -Name "Fast report generation + schema/run_id validation" -Command {
     & (Join-Path $PSScriptRoot "validate_report_schema.ps1") -RunDir $generatedRunDir | Out-Host
 }
 $cases += $schemaCase
