@@ -24,7 +24,10 @@ fn l1_ct_001_contract_surface_is_frozen() {
     let save_path = PathBuf::from("captures/example.png");
 
     let command = AppCommand::ApplyAnnotation(annotation);
-    assert_eq!(command.kind(), fireshot::app::contract::AppCommandKind::ApplyAnnotation);
+    assert_eq!(
+        command.kind(),
+        fireshot::app::contract::AppCommandKind::ApplyAnnotation
+    );
 
     let event = AppEvent::Saved(save_path);
     match event {
@@ -36,7 +39,11 @@ fn l1_ct_001_contract_surface_is_frozen() {
 #[test]
 fn l1_ct_002_error_model_consistency() {
     let categories = [
-        AppError::Platform { api: "DXGI", code: -1 }.category(),
+        AppError::Platform {
+            api: "DXGI",
+            code: -1,
+        }
+        .category(),
         AppError::Io {
             kind: std::io::ErrorKind::NotFound,
         }
@@ -104,7 +111,10 @@ fn l1_pf_000_platform_min_interface_compiles() {
             height: 180,
         })
         .expect("noop capture should start");
-    platform.capture_backend().stop().expect("noop capture should stop");
+    platform
+        .capture_backend()
+        .stop()
+        .expect("noop capture should stop");
     platform
         .hotkey_backend()
         .register("selection", "Ctrl+Shift+A")

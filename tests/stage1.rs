@@ -49,7 +49,10 @@ fn l1_ts_002_stage1_test_harness_bootstraps_l1_l2_baseline() {
             height: 50,
         })
         .expect("fake capture should start");
-    platform.capture_backend().stop().expect("fake capture should stop");
+    platform
+        .capture_backend()
+        .stop()
+        .expect("fake capture should stop");
     platform
         .hotkey_backend()
         .register("selection", "Ctrl+Shift+A")

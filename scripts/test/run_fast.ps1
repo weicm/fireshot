@@ -75,8 +75,8 @@ function New-Result {
         }
         suites = @(
             [ordered]@{
-                id = "STAGE1"
-                name = "Stage1 foundation"
+                id = "STAGE2"
+                name = "Stage2 selection-annotation"
                 total = $total
                 passed = $passed
                 failed = $failed
@@ -94,36 +94,61 @@ $cases = @()
 
 $caseDefinitions = @(
     @{
-        id = "L1-BS-001"
-        name = "Layered skeleton compile check (cargo check)"
-        command = { cargo check }
+        id = "L1-DM-001"
+        name = "Annotation model + undo/redo baseline"
+        command = { cargo test --test stage2 l1_dm_001_annotation_model_and_undo_redo_baseline -- --exact }
     },
     @{
-        id = "L2-UI-001"
-        name = "UI input mapping baseline"
-        command = { cargo test --test stage1 ui_input_tests::l2_ui_001_ui_input_mapping_covers_main_entries_and_invalid_hotkey -- --exact }
+        id = "L2-UI-002"
+        name = "Selection overlay and toolbar event flow"
+        command = { cargo test --test stage2 l2_ui_002_selection_overlay_and_toolbar_event_flow -- --exact }
     },
     @{
-        id = "L2-PF-001"
-        name = "Platform adapter smoke test"
-        command = { cargo test --test stage1 platform_windows_tests::l2_pf_001_platform_adapter_smoke_with_fake_backends -- --exact }
+        id = "L2-UI-003"
+        name = "DPI hit test consistency (100/150)"
+        command = { cargo test --test stage2 l2_ui_003_dpi_hit_test_consistent_between_100_and_150 -- --exact }
     },
     @{
-        id = "L2-PF-004"
-        name = "Hotkey conflict diagnostics test"
-        command = { cargo test --test stage1 platform_windows_tests::l2_pf_004_hotkey_conflict_returns_diagnostic_error -- --exact }
+        id = "L2-UI-005"
+        name = "Main entry UI baseline consistency"
+        command = { cargo test --test stage2 l2_ui_005_main_entries_match_v1_baseline -- --exact }
     },
     @{
-        id = "L1-TS-002"
-        name = "Stage1 test harness self-check"
-        command = { cargo test --test stage1 l1_ts_002_stage1_test_harness_bootstraps_l1_l2_baseline -- --exact }
+        id = "L2-UI-006"
+        name = "Toolbar control baseline consistency"
+        command = { cargo test --test stage2 l2_ui_006_toolbar_controls_match_v1_baseline -- --exact }
+    },
+    @{
+        id = "L2-UI-007"
+        name = "UI label text consistency"
+        command = { cargo test --test stage2 l2_ui_007_control_labels_match_baseline_text -- --exact }
+    },
+    @{
+        id = "L1-AP-001"
+        name = "Selection -> Annotating state transition"
+        command = { cargo test --test stage2 l1_ap_001_selection_to_annotating_state_transition_stable -- --exact }
+    },
+    @{
+        id = "L2-IF-001"
+        name = "PNG encoding and dimension validation"
+        command = { cargo test --test stage2 l2_if_001_png_encoding_writes_readable_png_with_expected_dimensions -- --exact }
+    },
+    @{
+        id = "L2-PF-005"
+        name = "WIC initialization failure path"
+        command = { cargo test --test stage2 l2_pf_005_wic_initialize_failure_surfaces_platform_error -- --exact }
+    },
+    @{
+        id = "L3-E2E-001"
+        name = "Selection end-to-end (Selection -> Annotation -> PNG)"
+        command = { cargo test --test stage2 l3_e2e_001_selection_annotation_png_end_to_end -- --exact }
     }
 )
 
 if ($Case) {
     $caseDefinitions = @($caseDefinitions | Where-Object { $_.id -eq $Case -or $_.name -eq $Case })
     if ($caseDefinitions.Count -eq 0) {
-        throw "Unknown case selector '$Case'. Supported ids: L1-BS-001, L2-UI-001, L2-PF-001, L2-PF-004, L1-TS-002."
+        throw "Unknown case selector '$Case'. Supported ids: L1-DM-001, L2-UI-002, L2-UI-003, L2-UI-005, L2-UI-006, L2-UI-007, L1-AP-001, L2-IF-001, L2-PF-005, L3-E2E-001."
     }
 }
 

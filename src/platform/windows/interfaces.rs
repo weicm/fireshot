@@ -30,14 +30,20 @@ pub trait FileFinalizer {
     fn finalize(&mut self, path: &Path) -> Result<(), PlatformError>;
 }
 
+pub trait WicBackend {
+    fn initialize(&mut self) -> Result<(), PlatformError>;
+}
+
 pub trait WindowsPlatform {
     type Capture: CaptureBackend;
     type Hotkeys: HotkeyBackend;
     type Finalizer: FileFinalizer;
+    type Wic: WicBackend;
 
     fn capture_backend(&mut self) -> &mut Self::Capture;
     fn hotkey_backend(&mut self) -> &mut Self::Hotkeys;
     fn finalizer(&mut self) -> &mut Self::Finalizer;
+    fn wic_backend(&mut self) -> &mut Self::Wic;
 }
 
 #[derive(Debug, Default)]
@@ -84,16 +90,27 @@ impl FileFinalizer for NoopFileFinalizer {
 }
 
 #[derive(Debug, Default)]
+pub struct NoopWicBackend;
+
+impl WicBackend for NoopWicBackend {
+    fn initialize(&mut self) -> Result<(), PlatformError> {
+        Ok(())
+    }
+}
+
+#[derive(Debug, Default)]
 pub struct NoopWindowsPlatform {
     capture: NoopCaptureBackend,
     hotkeys: NoopHotkeyBackend,
     finalizer: NoopFileFinalizer,
+    wic: NoopWicBackend,
 }
 
 impl WindowsPlatform for NoopWindowsPlatform {
     type Capture = NoopCaptureBackend;
     type Hotkeys = NoopHotkeyBackend;
     type Finalizer = NoopFileFinalizer;
+    type Wic = NoopWicBackend;
 
     fn capture_backend(&mut self) -> &mut Self::Capture {
         &mut self.capture
@@ -105,5 +122,9 @@ impl WindowsPlatform for NoopWindowsPlatform {
 
     fn finalizer(&mut self) -> &mut Self::Finalizer {
         &mut self.finalizer
+    }
+
+    fn wic_backend(&mut self) -> &mut Self::Wic {
+        &mut self.wic
     }
 }

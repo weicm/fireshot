@@ -70,12 +70,8 @@ pub fn parse_config_ini(content: &str) -> (AppConfig, Vec<ConfigParseWarning>) {
                 }
             }
             "record_fps" => {
-                config.record_fps = parse_u32_with_fallback(
-                    key,
-                    value,
-                    DEFAULT_RECORD_FPS,
-                    &mut warnings,
-                );
+                config.record_fps =
+                    parse_u32_with_fallback(key, value, DEFAULT_RECORD_FPS, &mut warnings);
             }
             "gif_fps" => {
                 config.gif_fps =

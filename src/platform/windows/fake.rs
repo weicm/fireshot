@@ -2,7 +2,8 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use crate::platform::windows::interfaces::{
-    CaptureBackend, CaptureRegion, FileFinalizer, HotkeyBackend, PlatformError, WindowsPlatform,
+    CaptureBackend, CaptureRegion, FileFinalizer, HotkeyBackend, PlatformError, WicBackend,
+    WindowsPlatform,
 };
 
 #[derive(Debug, Default)]
@@ -140,11 +141,38 @@ impl FileFinalizer for FakeFileFinalizer {
     }
 }
 
+#[derive(Debug, Default)]
+pub struct FakeWicBackend {
+    initialize_calls: u32,
+    initialize_failure: Option<PlatformError>,
+}
+
+impl FakeWicBackend {
+    pub fn inject_initialize_failure(&mut self, error: PlatformError) {
+        self.initialize_failure = Some(error);
+    }
+
+    pub fn initialize_calls(&self) -> u32 {
+        self.initialize_calls
+    }
+}
+
+impl WicBackend for FakeWicBackend {
+    fn initialize(&mut self) -> Result<(), PlatformError> {
+        self.initialize_calls += 1;
+        if let Some(error) = self.initialize_failure.clone() {
+            return Err(error);
+        }
+        Ok(())
+    }
+}
+
 #[derive(Debug)]
 pub struct FakeWindowsPlatform {
     capture: FakeCaptureBackend,
     hotkeys: FakeHotkeyBackend,
     finalizer: FakeFileFinalizer,
+    wic: FakeWicBackend,
 }
 
 impl Default for FakeWindowsPlatform {
@@ -155,6 +183,7 @@ impl Default for FakeWindowsPlatform {
             capture,
             hotkeys: FakeHotkeyBackend::default(),
             finalizer: FakeFileFinalizer::default(),
+            wic: FakeWicBackend::default(),
         }
     }
 }
@@ -171,12 +200,17 @@ impl FakeWindowsPlatform {
     pub fn finalizer_mut(&mut self) -> &mut FakeFileFinalizer {
         &mut self.finalizer
     }
+
+    pub fn wic_backend_mut(&mut self) -> &mut FakeWicBackend {
+        &mut self.wic
+    }
 }
 
 impl WindowsPlatform for FakeWindowsPlatform {
     type Capture = FakeCaptureBackend;
     type Hotkeys = FakeHotkeyBackend;
     type Finalizer = FakeFileFinalizer;
+    type Wic = FakeWicBackend;
 
     fn capture_backend(&mut self) -> &mut Self::Capture {
         &mut self.capture
@@ -188,5 +222,9 @@ impl WindowsPlatform for FakeWindowsPlatform {
 
     fn finalizer(&mut self) -> &mut Self::Finalizer {
         &mut self.finalizer
+    }
+
+    fn wic_backend(&mut self) -> &mut Self::Wic {
+        &mut self.wic
     }
 }
