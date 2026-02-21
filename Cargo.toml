@@ -1,0 +1,12 @@
+[package]
+name = "fireshot"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+name = "fireshot"
+path = "src/lib.rs"
+
+[[bin]]
+name = "fireshot"
+path = "src/bin/fireshot.rs"

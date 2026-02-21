@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Fireshot Test Report",
+  "type": "object",
+  "required": [
+    "run_id",
+    "git_commit",
+    "mode",
+    "machine",
+    "started_at",
+    "ended_at",
+    "summary",
+    "suites",
+    "cases",
+    "artifacts",
+    "gate_result"
+  ],
+  "properties": {
+    "run_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "git_commit": {
+      "type": "string"
+    },
+    "mode": {
+      "type": "string",
+      "enum": ["fast", "full"]
+    },
+    "machine": {
+      "type": "string"
+    },
+    "started_at": {
+      "type": "string"
+    },
+    "ended_at": {
+      "type": "string"
+    },
+    "summary": {
+      "type": "object",
+      "required": ["total", "passed", "failed", "skipped", "duration_seconds"]
+    },
+    "suites": {
+      "type": "array"
+    },
+    "cases": {
+      "type": "array"
+    },
+    "artifacts": {
+      "type": "array"
+    },
+    "gate_result": {
+      "type": "string",
+      "enum": ["PASS", "FAIL", "WARN"]
+    }
+  }
+}
