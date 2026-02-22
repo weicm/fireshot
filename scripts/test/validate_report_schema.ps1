@@ -109,15 +109,23 @@ if (-not ($report["artifacts"] -is [System.Collections.IEnumerable])) {
     throw "Schema validation failed: artifacts must be an array."
 }
 
-$isStage5 = $false
+$stageSuiteId = ""
 foreach ($suite in @($report["suites"])) {
-    if ($suite -is [hashtable] -and $suite.ContainsKey("id") -and [string]$suite["id"] -eq "STAGE5") {
-        $isStage5 = $true
+    if (-not ($suite -is [hashtable])) {
+        continue
+    }
+    if (-not $suite.ContainsKey("id")) {
+        continue
+    }
+
+    $suiteId = ([string]$suite["id"]).ToUpperInvariant()
+    if ($suiteId -in @("STAGE5", "STAGE6")) {
+        $stageSuiteId = $suiteId
         break
     }
 }
 
-if ($isStage5) {
+if ($stageSuiteId -eq "STAGE5") {
     Assert-HasKey -Object $report -Key "stability"
     if (-not ($report["stability"] -is [hashtable])) {
         throw "Schema validation failed: stability must be an object for stage5."
@@ -143,6 +151,27 @@ if ($isStage5) {
     $gateChecks = @($report["gate_checks"])
     if ($gateChecks.Count -eq 0) {
         throw "Schema validation failed: gate_checks must be non-empty for stage5."
+    }
+    foreach ($gateCheck in $gateChecks) {
+        if (-not ($gateCheck -is [hashtable])) {
+            throw "Schema validation failed: each gate_check must be an object."
+        }
+        foreach ($key in @("rule_id", "message", "evidence_path")) {
+            Assert-NonEmptyString -Object $gateCheck -Key $key
+        }
+        Assert-Boolean -Object $gateCheck -Key "passed"
+    }
+}
+
+if ($stageSuiteId -eq "STAGE6") {
+    Assert-HasKey -Object $report -Key "gate_checks"
+    if (-not ($report["gate_checks"] -is [System.Collections.IEnumerable])) {
+        throw "Schema validation failed: gate_checks must be an array for stage6."
+    }
+
+    $gateChecks = @($report["gate_checks"])
+    if ($gateChecks.Count -eq 0) {
+        throw "Schema validation failed: gate_checks must be non-empty for stage6."
     }
     foreach ($gateCheck in $gateChecks) {
         if (-not ($gateCheck -is [hashtable])) {

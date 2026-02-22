@@ -1,7 +1,7 @@
 param(
     [ValidateSet("fast", "full")]
     [string]$Mode = "fast",
-    [ValidateSet("stage2", "stage3", "stage4", "stage5")]
+    [ValidateSet("stage2", "stage3", "stage4", "stage5", "stage6")]
     [string]$Stage = "stage3",
     [string]$RunId = "",
     [string]$Case = ""
@@ -55,7 +55,7 @@ function Invoke-Case {
 
 function Get-CaseDefinitions {
     param(
-        [ValidateSet("stage2", "stage3", "stage4", "stage5")]
+        [ValidateSet("stage2", "stage3", "stage4", "stage5", "stage6")]
         [string]$StageName,
         [ValidateSet("fast", "full")]
         [string]$ExecutionMode
@@ -221,6 +221,36 @@ function Get-CaseDefinitions {
         )
     }
 
+    if ($StageName -eq "stage6") {
+        return @(
+            @{
+                id = "L4-RL-001"
+                name = "Release build validation"
+                command = { cargo test --test stage6 l4_rl_001_release_build_validation -- --exact }
+            },
+            @{
+                id = "L4-RL-002"
+                name = "Compatibility matrix regression"
+                command = { cargo test --test stage6 l4_rl_002_compatibility_matrix_regression -- --exact }
+            },
+            @{
+                id = "L4-RL-003"
+                name = "Rollback drill"
+                command = { cargo test --test stage6 l4_rl_003_rollback_drill -- --exact }
+            },
+            @{
+                id = "L4-RL-004"
+                name = "Consecutive full summary"
+                command = { cargo test --test stage6 l4_rl_004_consecutive_full_summary -- --exact }
+            },
+            @{
+                id = "L4-RL-005"
+                name = "Release signoff"
+                command = { cargo test --test stage6 l4_rl_005_release_signoff -- --exact }
+            }
+        )
+    }
+
     throw "Unsupported stage '$StageName'."
 }
 
@@ -254,7 +284,7 @@ function Collect-Artifacts {
 
 function New-ArtifactValidationCase {
     param(
-        [ValidateSet("stage2", "stage3", "stage4", "stage5")]
+        [ValidateSet("stage2", "stage3", "stage4", "stage5", "stage6")]
         [string]$StageName,
         [System.Collections.IEnumerable]$Artifacts
     )
@@ -297,6 +327,15 @@ function New-ArtifactValidationCase {
         } else {
             $message = "stability_artifacts=$stabilityCount; gate_artifacts=$gateCount"
         }
+    } elseif ($StageName -eq "stage6") {
+        $releaseCount = (@($artifactArray | Where-Object { $_.path -like "*\artifacts\release\*" })).Count
+        $rollbackCount = (@($artifactArray | Where-Object { $_.path -like "*\artifacts\rollback\*" })).Count
+        if ($releaseCount -eq 0 -or $rollbackCount -eq 0) {
+            $status = "failed"
+            $message = "missing stage6 artifacts: release=$releaseCount; rollback=$rollbackCount"
+        } else {
+            $message = "release_artifacts=$releaseCount; rollback_artifacts=$rollbackCount"
+        }
     }
 
     $duration = [int](((Get-Date) - $started).TotalMilliseconds)
@@ -311,7 +350,7 @@ function New-ArtifactValidationCase {
 
 function New-Result {
     param(
-        [ValidateSet("stage2", "stage3", "stage4", "stage5")]
+        [ValidateSet("stage2", "stage3", "stage4", "stage5", "stage6")]
         [string]$StageName,
         [System.Collections.IEnumerable]$Cases,
         [System.Collections.IEnumerable]$Artifacts,
@@ -333,7 +372,8 @@ function New-Result {
         "stage2" { "Stage2 selection-annotation" }
         "stage3" { "Stage3 recording-mp4" }
         "stage4" { "Stage4 recording-gif" }
-        default { "Stage5 stability-gate" }
+        "stage5" { "Stage5 stability-gate" }
+        default { "Stage6 release-readiness" }
     }
 
     $result = [ordered]@{
@@ -528,6 +568,13 @@ if ($Stage -eq "stage5") {
         rule_id = "stage5_preflight"
         passed = $true
         message = "stage5 report envelope preflight"
+        evidence_path = (Join-Path $runDir "report.json")
+    }
+} elseif ($Stage -eq "stage6") {
+    $gateChecks += [ordered]@{
+        rule_id = "stage6_preflight"
+        passed = $true
+        message = "stage6 report envelope preflight"
         evidence_path = (Join-Path $runDir "report.json")
     }
 }
