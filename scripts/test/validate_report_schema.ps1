@@ -40,6 +40,18 @@ function Assert-Numeric {
     }
 }
 
+function Assert-Boolean {
+    param(
+        [hashtable]$Object,
+        [string]$Key
+    )
+    Assert-HasKey -Object $Object -Key $Key
+    $value = $Object[$Key]
+    if (-not ($value -is [bool])) {
+        throw "Schema validation failed: '$Key' must be boolean."
+    }
+}
+
 $reportJsonPath = Join-Path $RunDir "report.json"
 $reportMdPath = Join-Path $RunDir "report.md"
 
@@ -95,6 +107,52 @@ if (-not ($report["cases"] -is [System.Collections.IEnumerable])) {
 }
 if (-not ($report["artifacts"] -is [System.Collections.IEnumerable])) {
     throw "Schema validation failed: artifacts must be an array."
+}
+
+$isStage5 = $false
+foreach ($suite in @($report["suites"])) {
+    if ($suite -is [hashtable] -and $suite.ContainsKey("id") -and [string]$suite["id"] -eq "STAGE5") {
+        $isStage5 = $true
+        break
+    }
+}
+
+if ($isStage5) {
+    Assert-HasKey -Object $report -Key "stability"
+    if (-not ($report["stability"] -is [hashtable])) {
+        throw "Schema validation failed: stability must be an object for stage5."
+    }
+    $stability = $report["stability"]
+    foreach ($key in @(
+        "report_count",
+        "samples",
+        "max_memory_mb",
+        "max_handle_count",
+        "max_queue_depth",
+        "total_dropped_frames",
+        "threshold_breaches"
+    )) {
+        Assert-Numeric -Object $stability -Key $key
+    }
+
+    Assert-HasKey -Object $report -Key "gate_checks"
+    if (-not ($report["gate_checks"] -is [System.Collections.IEnumerable])) {
+        throw "Schema validation failed: gate_checks must be an array for stage5."
+    }
+
+    $gateChecks = @($report["gate_checks"])
+    if ($gateChecks.Count -eq 0) {
+        throw "Schema validation failed: gate_checks must be non-empty for stage5."
+    }
+    foreach ($gateCheck in $gateChecks) {
+        if (-not ($gateCheck -is [hashtable])) {
+            throw "Schema validation failed: each gate_check must be an object."
+        }
+        foreach ($key in @("rule_id", "message", "evidence_path")) {
+            Assert-NonEmptyString -Object $gateCheck -Key $key
+        }
+        Assert-Boolean -Object $gateCheck -Key "passed"
+    }
 }
 
 $mdContent = Get-Content -Raw -LiteralPath $reportMdPath

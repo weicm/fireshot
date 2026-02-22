@@ -31,6 +31,8 @@ $result = @{
     cases = @()
     artifacts = @()
     gate_result = "PASS"
+    stability = $null
+    gate_checks = @()
 }
 
 if ($ResultJsonPath -and (Test-Path -LiteralPath $ResultJsonPath)) {
@@ -40,6 +42,8 @@ if ($ResultJsonPath -and (Test-Path -LiteralPath $ResultJsonPath)) {
     if ($loaded.ContainsKey("cases")) { $result.cases = @($loaded.cases) }
     if ($loaded.ContainsKey("artifacts")) { $result.artifacts = @($loaded.artifacts) }
     if ($loaded.ContainsKey("gate_result")) { $result.gate_result = $loaded.gate_result }
+    if ($loaded.ContainsKey("stability")) { $result.stability = $loaded.stability }
+    if ($loaded.ContainsKey("gate_checks")) { $result.gate_checks = @($loaded.gate_checks) }
 }
 
 $gitCommit = "unknown"
@@ -70,6 +74,13 @@ $report = [ordered]@{
     cases = $result.cases
     artifacts = $result.artifacts
     gate_result = $result.gate_result
+}
+
+if ($null -ne $result.stability) {
+    $report["stability"] = $result.stability
+}
+if ((@($result.gate_checks)).Count -gt 0) {
+    $report["gate_checks"] = @($result.gate_checks)
 }
 
 $reportJsonPath = Join-Path $runDir "report.json"
@@ -143,6 +154,41 @@ if ($report.artifacts.Count -eq 0) {
     }
 }
 
+$stabilityLines = @()
+if ($report.Contains("stability")) {
+    $stability = $report.stability
+    $stabilityLines += "- report_count: $($stability.report_count)"
+    $stabilityLines += "- samples: $($stability.samples)"
+    $stabilityLines += "- max_memory_mb: $($stability.max_memory_mb)"
+    $stabilityLines += "- max_handle_count: $($stability.max_handle_count)"
+    $stabilityLines += "- max_queue_depth: $($stability.max_queue_depth)"
+    $stabilityLines += "- total_dropped_frames: $($stability.total_dropped_frames)"
+    $stabilityLines += "- threshold_breaches: $($stability.threshold_breaches)"
+}
+
+$gateCheckLines = @()
+if ($report.Contains("gate_checks")) {
+    $gateChecks = @($report.gate_checks)
+    if ($gateChecks.Count -eq 0) {
+        $gateCheckLines += "_No gate checks recorded._"
+    } else {
+        $gateCheckLines += "| rule_id | passed | message | evidence_path |"
+        $gateCheckLines += "|---|---|---|---|"
+        foreach ($check in $gateChecks) {
+            $checkMessage = [string]$check.message
+            $checkMessage = $checkMessage -replace "`r?`n", "<br/>"
+            $checkMessage = $checkMessage -replace '\|', '\|'
+            $evidencePath = [string]$check.evidence_path
+            $evidencePath = $evidencePath -replace '\|', '\|'
+            $gateCheckLines += "| {0} | {1} | {2} | {3} |" -f `
+                $check.rule_id, `
+                $check.passed, `
+                $checkMessage, `
+                $evidencePath
+        }
+    }
+}
+
 $reportMd = @(
     "# Fireshot Test Report",
     "",
@@ -168,7 +214,25 @@ $reportMd = @(
     "",
     "## Artifacts",
     ""
-) + $artifactLines + @(
+) + $artifactLines
+
+if ($stabilityLines.Count -gt 0) {
+    $reportMd += @(
+        "",
+        "## Stability",
+        ""
+    ) + $stabilityLines
+}
+
+if ($gateCheckLines.Count -gt 0) {
+    $reportMd += @(
+        "",
+        "## Gate Checks",
+        ""
+    ) + $gateCheckLines
+}
+
+$reportMd += @(
     "",
     "## Paths",
     "",

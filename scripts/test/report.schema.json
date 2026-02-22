@@ -49,6 +49,21 @@
     "artifacts": {
       "type": "array"
     },
+    "stability": {
+      "type": "object",
+      "required": [
+        "report_count",
+        "samples",
+        "max_memory_mb",
+        "max_handle_count",
+        "max_queue_depth",
+        "total_dropped_frames",
+        "threshold_breaches"
+      ]
+    },
+    "gate_checks": {
+      "type": "array"
+    },
     "gate_result": {
       "type": "string",
       "enum": ["PASS", "FAIL", "WARN"]
