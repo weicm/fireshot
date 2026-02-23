@@ -1,3 +1,6 @@
+use std::time::Instant;
+
+use super::gdi_capture::{capture_region_rgba, normalize_capture_region};
 use crate::platform::windows::interfaces::{
     CaptureBackend, CaptureRegion, CapturedFrame, PlatformError,
 };
@@ -6,9 +9,9 @@ use crate::platform::windows::interfaces::{
 pub struct DxgiCaptureBackend {
     active: bool,
     available: bool,
-    width: u32,
-    height: u32,
+    region: CaptureRegion,
     frame_index: u64,
+    started_at: Option<Instant>,
     start_failure: Option<PlatformError>,
     fail_after: Option<u64>,
 }
@@ -18,9 +21,14 @@ impl Default for DxgiCaptureBackend {
         Self {
             active: false,
             available: true,
-            width: 1280,
-            height: 720,
+            region: CaptureRegion {
+                x: 0,
+                y: 0,
+                width: 1280,
+                height: 720,
+            },
             frame_index: 0,
+            started_at: None,
             start_failure: None,
             fail_after: None,
         }
@@ -54,9 +62,9 @@ impl CaptureBackend for DxgiCaptureBackend {
             });
         }
         self.active = true;
-        self.width = region.width.max(1);
-        self.height = region.height.max(1);
+        self.region = normalize_capture_region(region);
         self.frame_index = 0;
+        self.started_at = Some(Instant::now());
         Ok(())
     }
 
@@ -80,19 +88,25 @@ impl CaptureBackend for DxgiCaptureBackend {
             });
         }
 
-        let frame = CapturedFrame::solid_color(
-            self.width,
-            self.height,
-            self.frame_index,
-            self.frame_index * 33,
-            [190, 40, 200, 255],
-        );
-        self.frame_index += 1;
+        let timestamp_ms = self
+            .started_at
+            .map(|started| started.elapsed().as_millis() as u64)
+            .unwrap_or(self.frame_index.saturating_mul(33));
+        let pixels = capture_region_rgba(self.region)?;
+        let frame = CapturedFrame {
+            width: self.region.width.max(1),
+            height: self.region.height.max(1),
+            frame_index: self.frame_index,
+            timestamp_ms,
+            pixels,
+        };
+        self.frame_index = self.frame_index.saturating_add(1);
         Ok(Some(frame))
     }
 
     fn stop(&mut self) -> Result<(), PlatformError> {
         self.active = false;
+        self.started_at = None;
         Ok(())
     }
 
